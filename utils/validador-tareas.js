@@ -1,7 +1,7 @@
-function esquemaValidadorTareas(data) {
+function esquemaValidadorTareas(data, esActualizacion = false) {
   const errores = [];
 
-  if (!data.titulo) {
+   if (!esActualizacion && !data.titulo) {
     errores.push("El titulo no puede quedar en blanco");
   }
 

@@ -186,15 +186,14 @@ const servidor = http.createServer(async (request, response) => {
       const id = parseInt(pathname.split("/")[3]);
       const data = await obtenerCuerpo(request);
 
-      // validacion apikey presente y válida
       if (!validadorApiKey(request)) {
         enviarJSON(response, { error: "Api Key inválida" }, 401);
         logger.log("Error de válidacion de API KEY", "warn");
         return;
       }
 
-      // validacion
-      const validacion = validadorTareas(data);
+      // Pasar true para indicar que es actualización
+      const validacion = validadorTareas(data, true);
 
       if (!validacion.valido) {
         enviarJSON(
@@ -202,7 +201,6 @@ const servidor = http.createServer(async (request, response) => {
           { error: "Datos invalidos", errores: validacion.errores },
           400
         );
-
         return;
       }
 
@@ -244,75 +242,266 @@ const servidor = http.createServer(async (request, response) => {
     // GET / - Interfaz web
     if (method === "GET" && pathname === "/") {
       const html = `
-        <!DOCTYPE html>
-        <html lang="es">
-        <head>
-          <meta charset="UTF-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>API de Tareas - Node.js</title>
-          <style>
-            body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
-            .endpoint { background: #f5f5f5; padding: 10px; margin: 10px 0; border-radius: 5px; }
-            .method { font-weight: bold; color: #007acc; }
-            code { background: #e8e8e8; padding: 2px 4px; border-radius: 3px; }
-            pre { background: #f8f8f8; padding: 10px; border-radius: 5px; overflow-x: auto; }
-          </style>
-        </head>
-        <body>
-          <h1>🚀 API de Gestión de Tareas</h1>
-          <p>Servidor HTTP creado con Node.js puro</p>
-
-          <h2>📋 Endpoints Disponibles</h2>
-
-          <div class="endpoint">
-            <span class="method">GET</span> <code>/api/tareas</code>
-            <p>Listar todas las tareas. Parámetros opcionales: <code>completada</code>, <code>prioridad</code>, <code>q</code> (búsqueda)</p>
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>Gestor de Tareas</title>
+      <style>
+        body { 
+          font-family: Arial, sans-serif; 
+          max-width: 800px; 
+          margin: 0 auto; 
+          padding: 20px;
+          background: #f5f5f5;
+        }
+        .container {
+          background: white;
+          padding: 20px;
+          border-radius: 8px;
+          box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 { color: #333; }
+        
+        .form-group {
+          margin-bottom: 15px;
+        }
+        
+        label {
+          display: block;
+          margin-bottom: 5px;
+          font-weight: bold;
+        }
+        
+        input, textarea, select {
+          width: 100%;
+          padding: 8px;
+          border: 1px solid #ddd;
+          border-radius: 4px;
+          box-sizing: border-box;
+        }
+        
+        button {
+          background: #007acc;
+          color: white;
+          padding: 10px 20px;
+          border: none;
+          border-radius: 4px;
+          cursor: pointer;
+          font-size: 16px;
+        }
+        
+        button:hover {
+          background: #005a9e;
+        }
+        
+        .tarea {
+          background: #f9f9f9;
+          padding: 15px;
+          margin: 10px 0;
+          border-radius: 4px;
+          border-left: 4px solid #007acc;
+        }
+        
+        .tarea.completada {
+          opacity: 0.6;
+          border-left-color: #28a745;
+        }
+        
+        .tarea h3 {
+          margin: 0 0 10px 0;
+        }
+        
+        .tarea p {
+          margin: 5px 0;
+          color: #666;
+        }
+        
+        .badge {
+          display: inline-block;
+          padding: 3px 8px;
+          border-radius: 3px;
+          font-size: 12px;
+          font-weight: bold;
+        }
+        
+        .badge.alta { background: #dc3545; color: white; }
+        .badge.media { background: #ffc107; color: black; }
+        .badge.baja { background: #28a745; color: white; }
+        
+        .acciones {
+          margin-top: 10px;
+        }
+        
+        .acciones button {
+          margin-right: 5px;
+          padding: 5px 10px;
+          font-size: 14px;
+        }
+        
+        .btn-completar { background: #28a745; }
+        .btn-eliminar { background: #dc3545; }
+        
+        .error {
+          background: #f8d7da;
+          color: #721c24;
+          padding: 10px;
+          border-radius: 4px;
+          margin: 10px 0;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <h1>📝 Gestor de Tareas</h1>
+        
+        <div id="error" class="error" style="display: none;"></div>
+        
+        <h2>Nueva Tarea</h2>
+        <form id="formTarea">
+          <div class="form-group">
+            <label>Título:</label>
+            <input type="text" id="titulo" required maxlength="100">
           </div>
-
-          <div class="endpoint">
-            <span class="method">GET</span> <code>/api/tareas/:id</code>
-            <p>Obtener tarea específica por ID</p>
+          
+          <div class="form-group">
+            <label>Descripción:</label>
+            <textarea id="descripcion" rows="3" maxlength="300"></textarea>
           </div>
-
-          <div class="endpoint">
-            <span class="method">POST</span> <code>/api/tareas</code>
-            <p>Crear nueva tarea</p>
-            <pre>{
-  "titulo": "Mi nueva tarea",
-  "descripcion": "Descripción opcional",
-  "prioridad": "alta|media|baja"
-}</pre>
+          
+          <div class="form-group">
+            <label>Prioridad:</label>
+            <select id="prioridad">
+              <option value="baja">Baja</option>
+              <option value="media" selected>Media</option>
+              <option value="alta">Alta</option>
+            </select>
           </div>
+          
+          <button type="submit">Crear Tarea</button>
+        </form>
+        
+        <h2>Mis Tareas</h2>
+        <div id="listaTareas">Cargando...</div>
+      </div>
+      
+      <script>
+        const API_KEY = "apikeyusopermitido";
+        const API_URL = '/api/tareas';
+        
+        function mostrarError(mensaje) {
+          const errorDiv = document.getElementById('error');
+          errorDiv.textContent = mensaje;
+          errorDiv.style.display = 'block';
+          setTimeout(() => errorDiv.style.display = 'none', 5000);
+        }
+        
+        async function cargarTareas() {
+          try {
+            const res = await fetch(API_URL);
+            const data = await res.json();
+            
+            const listaTareas = document.getElementById('listaTareas');
+            
+            if (data.tareas.length === 0) {
+              listaTareas.innerHTML = '<p>No hay tareas aún.</p>';
+              return;
+            }
+            
+            listaTareas.innerHTML = data.tareas.map(tarea => \`
+              <div class="tarea \${tarea.completada ? 'completada' : ''}">
+                <h3>\${tarea.titulo}</h3>
+                <p>\${tarea.descripcion}</p>
+                <span class="badge \${tarea.prioridad}">\${tarea.prioridad.toUpperCase()}</span>
+                <div class="acciones">
+                  \${!tarea.completada ? 
+                    \`<button class="btn-completar" onclick="completarTarea(\${tarea.id})">✓ Completar</button>\` : 
+                    '<span>✅ Completada</span>'
+                  }
+                  <button class="btn-eliminar" onclick="eliminarTarea(\${tarea.id})">🗑 Eliminar</button>
+                </div>
+              </div>
 
-          <div class="endpoint">
-            <span class="method">PUT</span> <code>/api/tareas/:id</code>
-            <p>Actualizar tarea existente</p>
-          </div>
-
-          <div class="endpoint">
-            <span class="method">DELETE</span> <code>/api/tareas/:id</code>
-            <p>Eliminar tarea</p>
-          </div>
-
-          <h2>🧪 Ejemplos de Uso</h2>
-          <h3>Listar tareas:</h3>
-          <pre>curl http://localhost:3000/api/tareas</pre>
-
-          <h3>Crear tarea:</h3>
-          <pre>curl -X POST -H "Content-Type: application/json" \
-  -d '{"titulo":"Aprender HTTP","descripcion":"Estudiar protocolos web"}' \
-  http://localhost:3000/api/tareas</pre>
-
-          <h3>Buscar tareas:</h3>
-          <pre>curl "http://localhost:3000/api/tareas?q=aprender"</pre>
-
-          <h3>Filtrar por estado:</h3>
-          <pre>curl "http://localhost:3000/api/tareas?completada=false"</pre>
-
-          <p><strong>Estado actual:</strong> ${tareas.length} tareas registradas</p>
-        </body>
-        </html>
-      `;
+              
+            \`).join('');
+            
+          } catch (error) {
+            mostrarError('Error al cargar tareas');
+          }
+        }
+        
+        document.getElementById('formTarea').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          
+          const tarea = {
+            titulo: document.getElementById('titulo').value,
+            descripcion: document.getElementById('descripcion').value,
+            prioridad: document.getElementById('prioridad').value
+          };
+          
+          try {
+            const res = await fetch(API_URL, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-api-key': API_KEY
+              },
+              body: JSON.stringify(tarea)
+            });
+            
+            if (!res.ok) {
+              const error = await res.json();
+              mostrarError(error.errores?.join(', ') || error.error);
+              return;
+            }
+            
+            document.getElementById('formTarea').reset();
+            cargarTareas();
+          } catch (error) {
+            mostrarError('Error al crear tarea');
+          }
+        });
+        
+        async function completarTarea(id) {
+          try {
+            const res = await fetch(\`\${API_URL}/\${id}\`, {
+              method: 'PUT',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-api-key': API_KEY
+              },
+              body: JSON.stringify({ completada: true })
+            });
+            
+            if (res.ok) cargarTareas();
+          } catch (error) {
+            mostrarError('Error al completar tarea', error.message);
+          }
+        }
+        
+        async function eliminarTarea(id) {
+          if (!confirm('¿Eliminar esta tarea?')) return;
+          
+          try {
+            const res = await fetch(\`\${API_URL}/\${id}\`, {
+              method: 'DELETE',
+              headers: {
+                'x-api-key': API_KEY
+              }
+            });
+            
+            if (res.ok) cargarTareas();
+          } catch (error) {
+            mostrarError('Error al eliminar tarea');
+          }
+        }
+        
+        cargarTareas();
+      </script>
+    </body>
+    </html>
+  `;
 
       enviarHTML(response, html);
       return;

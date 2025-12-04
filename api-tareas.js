@@ -2,7 +2,8 @@ const http = require("http");
 const url = require("url");
 const fs = require("fs").promises;
 const path = require("path");
-const validadorTareas = require("./validador-tareas");
+const validadorTareas = require("./utils/validador-tareas");
+const validadorApiKey = require("./utils/validador-apikey");
 
 // Base de datos en memoria
 let tareas = [
@@ -121,6 +122,12 @@ const servidor = http.createServer(async (request, response) => {
     if (method === "POST" && pathname === "/api/tareas") {
       const data = await obtenerCuerpo(request);
 
+      // validacion apikey presente y válida
+      if (!validadorApiKey(request)) {
+        enviarJSON(response, { error: "Api Key inválida" }, 401);
+        return;
+      }
+
       // validacion
       const validacion = validadorTareas(data);
 
@@ -150,6 +157,12 @@ const servidor = http.createServer(async (request, response) => {
     if (method === "PUT" && pathname.startsWith("/api/tareas/")) {
       const id = parseInt(pathname.split("/")[3]);
       const data = await obtenerCuerpo(request);
+
+      // validacion apikey presente y válida
+      if (!validadorApiKey(request)) {
+        enviarJSON(response, { error: "Api Key inválida" }, 401);
+        return;
+      }
 
       // validacion
       const validacion = validadorTareas(data);

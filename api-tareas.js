@@ -103,7 +103,29 @@ const servidor = http.createServer(async (request, response) => {
         tareas: resultados,
       });
 
-      logger.log("Obteniendo todas las tareas")
+      logger.log("Obteniendo todas las tareas");
+      return;
+    }
+
+    // GET /api/tareas/estadisticas/- Obtener estadisticas
+    if (method === "GET" && pathname === "/api/tareas/estadisticas") {
+      const hoy = new Date().getDate();
+      const tareasPorPrioridad = {
+        alta: tareas.filter((t) => t.prioridad === "alta").length,
+        media: tareas.filter((t) => t.prioridad === "media").length,
+        baja: tareas.filter((t) => t.prioridad === "baja").length,
+      };
+
+      const estadisticas = {
+        total: tareas.length,
+        completadas: tareas.filter((t) => t.completada).length,
+        pendientes: tareas.filter((t) => !t.completada).length,
+        tareasPorPrioridad,
+      };
+
+      enviarJSON(response, estadisticas, 200);
+
+      logger.log(`Obteniendo estadisticas`);
       return;
     }
 
@@ -167,7 +189,7 @@ const servidor = http.createServer(async (request, response) => {
       // validacion apikey presente y válida
       if (!validadorApiKey(request)) {
         enviarJSON(response, { error: "Api Key inválida" }, 401);
-        logger.log("Error de válidacion de API KEY", "warn")
+        logger.log("Error de válidacion de API KEY", "warn");
         return;
       }
 
@@ -180,7 +202,7 @@ const servidor = http.createServer(async (request, response) => {
           { error: "Datos invalidos", errores: validacion.errores },
           400
         );
- 
+
         return;
       }
 

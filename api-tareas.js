@@ -4,6 +4,7 @@ const fs = require("fs").promises;
 const path = require("path");
 const validadorTareas = require("./utils/validador-tareas");
 const validadorApiKey = require("./utils/validador-apikey");
+const logger = require("./lib/logger");
 
 // Base de datos en memoria
 let tareas = [
@@ -101,6 +102,8 @@ const servidor = http.createServer(async (request, response) => {
         total: resultados.length,
         tareas: resultados,
       });
+
+      logger.log("Obteniendo todas las tareas")
       return;
     }
 
@@ -115,6 +118,8 @@ const servidor = http.createServer(async (request, response) => {
       }
 
       enviarJSON(response, tarea);
+
+      logger.log(`Obteniendo informacion de tarea con id ${id}`);
       return;
     }
 
@@ -150,6 +155,7 @@ const servidor = http.createServer(async (request, response) => {
 
       tareas.push(nuevaTarea);
       enviarJSON(response, nuevaTarea, 201);
+      logger.log(`Tarea creada con id ${nuevaTarea.id}`);
       return;
     }
 
@@ -161,6 +167,7 @@ const servidor = http.createServer(async (request, response) => {
       // validacion apikey presente y válida
       if (!validadorApiKey(request)) {
         enviarJSON(response, { error: "Api Key inválida" }, 401);
+        logger.log("Error de válidacion de API KEY", "warn")
         return;
       }
 
@@ -173,6 +180,7 @@ const servidor = http.createServer(async (request, response) => {
           { error: "Datos invalidos", errores: validacion.errores },
           400
         );
+ 
         return;
       }
 
@@ -187,6 +195,7 @@ const servidor = http.createServer(async (request, response) => {
       tareas[indice] = tareaActualizada;
 
       enviarJSON(response, tareaActualizada);
+      logger.log(`Tarea actualizada con id ${id}`);
       return;
     }
 
@@ -205,6 +214,8 @@ const servidor = http.createServer(async (request, response) => {
         mensaje: "Tarea eliminada",
         tarea: tareaEliminada,
       });
+
+      logger.log(`Tarea borrada con id ${id}`);
       return;
     }
 
@@ -305,6 +316,7 @@ const servidor = http.createServer(async (request, response) => {
     );
   } catch (error) {
     console.error("Error en el servidor:", error);
+    logger.log(`Ha ocurrido un error en el servidor: ${error.message}`, "warn");
     enviarJSON(
       response,
       { error: "Error interno del servidor", detalle: error.message },
@@ -317,6 +329,7 @@ servidor.listen(3000, () => {
   console.log("🚀 API REST de Tareas ejecutándose en http://localhost:3000");
   console.log("📖 Documentación en http://localhost:3000");
   console.log("🔧 Prueba los endpoints con curl o tu navegador");
+  logger.log(`Servidor iniciado en puerto ${3000}`);
 });
 
 // Graceful shutdown
@@ -324,6 +337,7 @@ process.on("SIGINT", () => {
   console.log("\n👋 Cerrando servidor...");
   servidor.close(() => {
     console.log("✅ Servidor cerrado correctamente");
+    logger.log("Servidor cerrado correctamente");
     process.exit(0);
   });
 });
